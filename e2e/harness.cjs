@@ -134,6 +134,9 @@ async function runCases(cases, filter) {
   fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify(results, null, 2));
   const count = (s) => results.filter((r) => r.status === s).length;
   process.stdout.write(`\n${count('PASS')} passed, ${count('FAIL')} failed, ${count('BLOCKED')} blocked, of ${results.length}\n`);
+  // A blocked P0 is not done (owner decision 2026-12-24): someone still has to run it.
+  const open = results.filter((r) => r.priority === 'P0' && r.status !== 'PASS').map((r) => r.id);
+  if (!filter) process.stdout.write(open.length ? `RELEASE: NOT DONE. P0 without a pass: ${open.join(', ')}\n` : 'RELEASE: every P0 passed\n');
   return results;
 }
 

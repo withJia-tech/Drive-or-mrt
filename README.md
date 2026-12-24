@@ -78,7 +78,7 @@ Three levels. The first runs everywhere with no install; the browser suite needs
 ### 1. Unit and integration tests (no install)
 
 ```bash
-node --test          # 238 tests, Node 22, no dependencies
+node --test          # 247 tests, Node 22, no dependencies
 ```
 
 | File | What it proves |
@@ -88,6 +88,7 @@ node --test          # 238 tests, Node 22, no dependencies
 | `test/calc.test.js` | Rules D1–D10, the layer where a wrong answer is a defect, not a disagreement. |
 | `test/schedule.test.js`, `punctuality.test.js`, `insights.test.js`, `car.test.js` | Arrive-by rule, learned slip, value-of-time bounds, car ownership costs. |
 | `test/proxy.test.js`, `search.test.js`, `transit.test.js` | The small server and the app's calls to it, with the network mocked. |
+| `test/determinism.test.js` | Money is judged as shown, in whole cents; plus rules that could once be broken without any test failing. |
 | `test/calendar.test.js` | The calendar hand-off: Singapore time stamps, RFC 5545 escaping and line folding, the alarm, the Google link, the weekly reminder date. |
 | `test/data-drift.test.js` | The assumption files match their built-in copy. |
 
@@ -100,6 +101,10 @@ node e2e/run.cjs QA-D         # only the defect regressions
 ```
 
 The harness starts its own local server, mocks the OneMap/LTA server (no case touches the network), runs each case in a fresh iPhone-sized browser with the Singapore time zone, and writes a screenshot per case plus `results.json` to `e2e/out/` (git-ignored). Cases live in `e2e/cases/`: `defects.cjs` (QA-D: one regression per confirmed defect), `regression.cjs` (QA-E: journeys, the three outcomes, boundaries, invalid input, repeated edits, server failures, clipboard, five screen sizes, labelling, blocked storage, accessible names) and `phase-a.cjs` (QA-A: planning days ahead, the `.ics` file and Google link, share link in and out, install tip, manifest, offline).
+
+`determinism.cjs` (QA-D8 to D11) holds the rule that the same trip gives one result whatever the timing.
+
+**When is a release done?** Only when every P0 case has passed. P0: a wrong or misleading answer, or a main journey that can't be completed. P1: a feature fails but the answer is still right. P2: wording or polish. A blocked P0 (the real iPhone, QA-B-01) counts as not done until someone runs it by hand, and the suite's last line says so.
 
 CI runs the whole suite on every pull request (the `browser` check). Service workers are blocked in every case except the offline one, so request mocks always apply.
 
@@ -165,8 +170,8 @@ product exists to surface from a guess into a fact.
 Vercel (project `driveormrt`) deploys `main` automatically; there is no build
 step. Every pull request runs two checks in `.github/workflows/ci.yml`:
 `unit` (`node --test`) and `browser` (`node e2e/run.cjs` on Chromium at iPhone
-13 size). A ruleset on `main` requires both to pass before a PR can merge, so
-only tested code goes live. The browser run's results and screenshots are
+13 size). A ruleset on `main` should require both to pass before a PR can merge;
+until the owner adds it, they report but don't block. The browser run's results and screenshots are
 attached to each run as the `e2e-results` artifact.
 
 ## Status

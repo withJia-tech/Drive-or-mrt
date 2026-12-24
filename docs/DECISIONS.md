@@ -408,3 +408,14 @@ Why: the owner won't open a calculator website unless it's fun. She decides how 
 - **Offline is network first.** The online app is always the latest deploy; the cache is only a fallback. `/api/*` and other sites are never cached.
 - **The weekly review reminder** (`weeklyReviewIcs`, tested) gets its button in Phase B, with the `#review` page it opens. A reminder that opens nothing useful would teach people to ignore it.
 - Not done: reading the calendar, push notifications, accounts.
+
+## Revision: one trip, one result (2026-12-24)
+
+A determinism audit (2026-11-12) found that the cost maths was fixed but results around it depended on timing or unwritten rules. Owner decisions, each with a regression test that failed first:
+- **D8: a planned trip uses the train time for the planned moment.** The route request now carries the arrive-by time, and changing that time asks again. Before, a Saturday trip planned late on a Wednesday used Wednesday's late-night trains. OneMap's arrive-by option is still assumed from secondary sources; if it is refused, the labelled estimate is used.
+- **D9: the leave-by time appears once.** The plan waits for the train time, 4 seconds at most, and says so. The calendar and "I took" buttons are hidden meanwhile. Before, the time could change after it had been saved to a calendar.
+- **D10: a quote is not a trip.** Same split ride-hailing apps use. Comparing gives a quote, which is not remembered. Tapping "I took" or "I'm leaving now" makes it a trip, with the prices shown at that moment. A different destination, distance or arrive-by time starts a new one; another tap on the same trip corrects it. Before, the second trip in a sitting overwrote the first.
+- **D11: money is judged as shown, in whole cents.** Equal prices on screen are a tie (MRT, then Drive, then Grab), and a gap shown as $5.00 is always a close call.
+- **A blocked P0 means not done.** The browser suite prints it on its last line. The run itself stays green, because a sandbox can't fix a missing iPhone.
+- **Written down, unchanged:** when parking equals petrol, parking is named first; when driving wins, petrol is.
+- **The push hook** now recognises a push with options or extra spaces. It is still only a convenience; the gate is a ruleset on `main`, which does not exist yet.

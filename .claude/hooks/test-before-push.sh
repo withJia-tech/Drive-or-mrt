@@ -9,10 +9,9 @@ cmd=$(printf '%s' "$input" | node -e '
     try { process.stdout.write(String(JSON.parse(s).tool_input?.command ?? "")); } catch { /* not JSON */ }
   });')
 
-case "$cmd" in
-  *"git push"*) ;;
-  *) exit 0 ;;
-esac
+# Any push in one command, options included: "git -C . push", "git  push". This
+# is a convenience for Claude; the real gate is the required checks on main.
+printf '%s' "$cmd" | grep -Eq 'git([[:space:]][^|;&]*)?[[:space:]]push' || exit 0
 
 cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0
 out=$(node --test 2>&1)

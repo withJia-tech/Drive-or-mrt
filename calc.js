@@ -114,6 +114,10 @@ export function estimateGrabFare({ distance }, { base, perKm }) {
 
 /* ------------------------------------------------------------------ D7-D9 */
 
+/** Whole cents, as shown on screen. Money is compared this way (D11), so two
+ * prices that look equal are equal, and float error can't move a verdict. */
+const cents = (n) => Math.round(round2(n) * 100);
+
 /**
  * D7 — cheapest option. Ties resolve to the earlier option in this order,
  * which is deliberate: on a dead heat the train is the better default advice.
@@ -124,7 +128,7 @@ export function selectWinner({ drive, mrt, grab }) {
     { id: 'drive', total: drive },
     { id: 'grab', total: grab },
   ];
-  return options.reduce((best, o) => (o.total < best.total ? o : best)).id;
+  return options.reduce((best, o) => (cents(o.total) < cents(best.total) ? o : best)).id;
 }
 
 /** D8 — parking as a share of the drive total, 0..1. */
@@ -140,9 +144,9 @@ export function parkingShare({ parking, drive }) {
  * otherwise     : too close to call
  */
 export function verdictBand({ drive, mrt }, threshold) {
-  const delta = drive - mrt;
-  if (delta > threshold) return 'mrt-wins';
-  if (delta < -threshold) return 'drive-wins';
+  const delta = cents(drive) - cents(mrt);
+  if (delta > cents(threshold)) return 'mrt-wins';
+  if (delta < -cents(threshold)) return 'drive-wins';
   return 'line-ball';
 }
 
@@ -402,7 +406,7 @@ export function computeAll(input, assumptions) {
     winner: selectWinner({ drive, mrt, grab }),
     parkingShare: parkingShare({ parking, drive }),
     band: verdictBand({ drive, mrt }, assumptions.verdict.thresholdSgd),
-    delta: round2(Math.abs(drive - mrt)),
+    delta: round2(Math.abs(round2(drive) - round2(mrt))),
     times: journeyTimes(input, assumptions.speeds),
     oneWayTimes: oneWayJourneyTimes(input, assumptions.speeds),
   };
