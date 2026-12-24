@@ -2,7 +2,7 @@
 
 Canonical state file for this repo (per `AGENTS.md` rule 8). Decisions stay in `docs/DECISIONS.md`.
 
-Updated: 2026-10-21
+Updated: 2026-12-24
 Repository: `withJia-tech/Drive-or-mrt` (the kickoff note's `Drive-or-mrt-in-sg` 404 is resolved; this is the repo)
 Branch / base SHA: `claude/new-session-p75bbc` on `01d5462`
 Live: https://driveormrt.vercel.app
@@ -51,7 +51,7 @@ Goal: people outside the family use it every week without being reminded. Plan: 
 
 | Phase | What | Status |
 |---|---|---|
-| A | Plan days ahead, Add to calendar (.ics + Google), share link, installable, offline | Built (own pull request, after PR #6); owner iPhone/Android checks open (README steps 7–9) |
+| A | Plan days ahead, Add to calendar (.ics + Google), share link, installable, offline | Live (PR #7, 2026-12-24). **Not done** until the owner runs the iPhone checks (README steps 1–9) |
 | B | Goals decide (monthly cap, work time, rest and comfort), weekly review with batch confirm, weekly calendar reminder | Next |
 | C | Public safety (rate limits, headers, privacy page), Deploy your own | After B. Owner decisions: repo public, licence, analytics |
 | D | Native iPhone prototype with widget (free Apple ID, own phone) | Only after A–C show weekly use |

@@ -1236,7 +1236,7 @@ const geoState = { origin: null, originLabel: null };
 const destState = { place: null };
 /* Real public-transport time from OneMap via our server, for the trip in `key`.
    Only used when the trip is GPS + a picked place, so the route matches. */
-const transit = { key: null, minutes: null, pending: null };
+const transit = { key: null, minutes: null, pending: null, failed: null };
 // Say so only when it's true: with no server configured, location stays on the phone.
 $('geoPrivacy').hidden = !PROXY_URL;
 
@@ -1544,7 +1544,11 @@ function calculate({ quiet = false } = {}) {
   const [accent, tail] = titles[r.winner];
   $('resultTitle').innerHTML = `<span class="accent">${accent}</span><br>${tail}`;
 
-  if (!quiet) startTrip(r);
+  // Comparing gives a quote, which is not remembered. Tapping "I took" (or
+  // "leaving now") makes it a trip. Until then any edit is a fresh quote;
+  // afterwards only a different journey starts a new one (D10).
+  const key = tripKey(input);
+  if (!quiet || !currentTrip || !currentTrip.id || currentTrip.key !== key) startTrip(r, key);
   paintPlan(r, input);
   paintPattern(r);
   paintInsights();
@@ -1648,7 +1652,7 @@ function afterEdit() {
     const ok = sync();
     $('staleNote').hidden = ok;
     $('result').classList.toggle('stale', !ok);
-    if (ok) calculate({ quiet: true });
+    if (ok) { refineTransitTime(); calculate({ quiet: true }); }
   }, 150);
 }
 ['distance', 'parkHours', 'parkRate', 'mrtFare', 'grabFare', 'petrol', 'fuel', 'erp', 'walkTime', 'hourlyRate', 'arriveBy', 'arriveDate']
@@ -1842,9 +1846,15 @@ function selectedPlace() {
   return destState.place || null;
 }
 
-/* A new verdict is a new trip: fix its situation now, so a tap later records
-   the situation she was actually deciding in. */
-function startTrip(r) {
+/* What makes it a different journey: where to, how far, and when to be there.
+   Parking hours, fares and car settings are details of the same one. */
+function tripKey(input) {
+  return [selectedPlace()?.id || '', input.distance, $('arriveBy').value && $('arriveDate').value, $('arriveBy').value].join('|');
+}
+
+/* A new quote: fix its situation now, so a tap later records the situation
+   she was actually deciding in. */
+function startTrip(r, key) {
   const habits = fares.habits;
   const origin = state.distanceFromGeo ? geoState.origin : null;
   const place = selectedPlace();
@@ -1852,6 +1862,7 @@ function startTrip(r) {
   const now = new Date();
   currentTrip = {
     id: null,
+    key,
     at: now.toISOString(),
     context: contextOf(now, { direction, purpose: state.context }, habits.bands),
     recommended: r.winner,
@@ -1905,10 +1916,24 @@ function paintPlan(r, input) {
 
   const deadline = arriveByDate(now);
   $('planBox').hidden = true;
+  $('tookRow').hidden = false;
   lastPlan = null;
   if (!deadline) { $('arriveHelp').textContent = "Set it and we'll tell you when to leave."; return; }
   if (deadline <= now) { $('arriveHelp').textContent = 'That time has passed. Pick a later time, or clear it.'; return; }
   $('arriveHelp').textContent = '';
+  // A leave-by time is only shown once, when it is final (D9). While the train
+  // time is on its way (4 s at most) there is nothing to save or to record.
+  const waiting = transit.pending !== null && transit.pending === currentTransitKey();
+  $('calRow').hidden = waiting;
+  $('tookRow').hidden = waiting;
+  if (waiting) {
+    $('planMain').textContent = `Checking the train time for ${when(deadline, now)}…`;
+    $('planWhy').textContent = 'This takes a few seconds.';
+    $('resultTitle').innerHTML = '<span class="accent">One moment,</span><br>checking the train.';
+    $('leavingBtn').hidden = true;
+    $('planBox').hidden = false;
+    return;
+  }
   // The trip's situation is when it happens, not when it was planned:
   // a Saturday trip planned on a Wednesday is a weekend trip.
   currentTrip.context = contextOf(deadline, { direction: currentTrip.context.direction, purpose: currentTrip.context.purpose }, fares.habits.bands);
@@ -2180,25 +2205,46 @@ function currentTransitKey() {
   if (!geoState.origin || !state.distanceFromGeo) return null;
   const place = destState.place;
   if (!place) return null;
-  return `${geoState.origin.lat.toFixed(4)},${geoState.origin.lng.toFixed(4)}>${place.id}`;
+  // A planned trip needs the trains running then, not now (D8).
+  const at = plannedArrival();
+  return `${geoState.origin.lat.toFixed(4)},${geoState.origin.lng.toFixed(4)}>${place.id}@${at ? at.toISOString() : 'now'}`;
 }
 
-/* Ask once per trip; the answer arrives later and re-renders with a real time.
-   If the server is off, slow or down, nothing changes: the estimate stays. */
-async function refineTransitTime() {
+/* The arrive-by moment if one is set and still ahead, else null. */
+function plannedArrival() {
+  const now = new Date();
+  const at = arriveByDate(now);
+  return at && at > now ? at : null;
+}
+
+/* Ask once per journey and moment. Marks the request as pending before it
+   returns, so the redraw that follows can say the plan is waiting. Any
+   failure keeps the labelled estimate; only Compare asks a failed one again. */
+async function refineTransitTime({ retry = false } = {}) {
   const key = currentTransitKey();
   if (!PROXY_URL || !key || key === transit.key || key === transit.pending) return;
+  if (key === transit.failed && !retry) return;
   const place = destState.place;
+  const arriveBy = plannedArrival();
   transit.pending = key;
-  const result = await fetchTransitMinutes(geoState.origin, { lat: place.lat, lng: place.lng });
+  const result = await fetchTransitMinutes(geoState.origin, { lat: place.lat, lng: place.lng }, { arriveBy });
   if (transit.pending === key) transit.pending = null;
-  if (!result || key !== currentTransitKey()) return;
-  transit.key = key;
-  transit.minutes = result.minutes;
-  if (!$('result').hidden) calculate({ quiet: true });
+  // Only the journey on screen may set the time: a late answer for an earlier
+  // one must not replace it.
+  if (key !== currentTransitKey()) return;
+  if (result) {
+    transit.key = key;
+    transit.minutes = result.minutes;
+    transit.failed = null;
+  } else {
+    transit.failed = key;
+  }
+  if ($('result').hidden || $('result').classList.contains('stale')) return;
+  calculate({ quiet: true });
+  if (arriveBy) $('live').textContent = $('planMain').textContent;
 }
 
-$('calcBtn').addEventListener('click', () => { calculate(); refineTransitTime(); });
+$('calcBtn').addEventListener('click', () => { refineTransitTime({ retry: true }); calculate(); });
 
 $('editAssumptionsBtn').addEventListener('click', () => {
   ['card2', 'card3'].forEach((id) => {
