@@ -79,12 +79,18 @@ async function route(url, env, fetchImpl, now, cors) {
   return reply({ ...summary, source: 'onemap' }, 200, cors);
 }
 
-/** Place search. OneMap search needs no login. Never logs or echoes the query. */
-async function search(url, fetchImpl, cors) {
+/**
+ * Place search. OneMap refuses searches without a login (401, seen live
+ * 2026-12-24; it used to allow them). Never logs or echoes the query.
+ */
+async function search(url, env, fetchImpl, now, cors) {
   const q = (url.searchParams.get('q') || '').trim();
   if (q.length < 2 || q.length > 80) return reply({ error: 'q must be 2 to 80 characters' }, 400, cors);
   const params = new URLSearchParams({ searchVal: q, returnGeom: 'Y', getAddrDetails: 'Y', pageNum: '1' });
+  const headers = env.ONEMAP_EMAIL && env.ONEMAP_PASSWORD
+    ? { Authorization: await oneMapToken(env, fetchImpl, now) } : {};
   const res = await fetchImpl(`${ONEMAP}/api/common/elastic/search?${params}`, {
+    headers,
     signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
   });
   if (!res.ok) return reply({ error: `onemap ${res.status}` }, 502, cors);
@@ -126,7 +132,7 @@ export async function handle(request, env = {}, { fetchImpl = fetch, now = Date.
   try {
     if (url.pathname.endsWith('/route')) return await route(url, env, fetchImpl, now, cors);
     if (url.pathname.endsWith('/alerts')) return await alerts(env, fetchImpl, now, cors);
-    if (url.pathname.endsWith('/search')) return await search(url, fetchImpl, cors);
+    if (url.pathname.endsWith('/search')) return await search(url, env, fetchImpl, now, cors);
     return reply({ error: 'not found' }, 404, cors);
   } catch (err) {
     // Message only: never the URL, which carries coordinates or what was typed.

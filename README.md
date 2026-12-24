@@ -78,7 +78,7 @@ Three levels. The first runs everywhere with no install; the browser suite needs
 ### 1. Unit and integration tests (no install)
 
 ```bash
-node --test          # 247 tests, Node 22, no dependencies
+node --test          # 248 tests, Node 22, no dependencies
 ```
 
 | File | What it proves |

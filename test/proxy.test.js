@@ -168,7 +168,20 @@ describe('place search', () => {
     assert.deepEqual(summariseSearch({ results: [null, { LATITUDE: 'x' }] }), []);
   });
 
-  test('search needs no secrets and passes the query through', async () => {
+  test('D12: search sends the OneMap login, which OneMap now requires (live 401, 2026-12-24)', async () => {
+    const seen = [];
+    const f = async (url, init) => {
+      const u = new URL(String(url));
+      seen.push(u.pathname);
+      if (u.pathname.endsWith('/getToken')) return Response.json({ access_token: 'tok', expiry_timestamp: String(NOW / 1000 + 259200) });
+      return init?.headers?.Authorization === 'tok' ? Response.json({ results: [] }) : new Response('{}', { status: 401 });
+    };
+    assert.equal((await handle(req('/api/search?q=raffles%20place'), ENV, { fetchImpl: f, now: NOW })).status, 200);
+    await handle(req('/api/search?q=jewel'), ENV, { fetchImpl: f, now: NOW });
+    assert.equal(seen.filter((x) => x.endsWith('/getToken')).length, 1, 'one login, then reused');
+  });
+
+  test('without a login configured, search still tries and passes the query through', async () => {
     let seen;
     const f = async (url) => { seen = new URL(String(url)); return Response.json(ONEMAP_SEARCH_ASSUMED); };
     const res = await handle(req('/api/search?q=tan%20tock%20seng'), {}, { fetchImpl: f, now: NOW });
