@@ -394,3 +394,17 @@ Why: PR #4 merged and deployed before the QA fixes were on it, so the live site 
 - **Claude Code hooks** (`.claude/settings.json`): a `git push` runs `node --test` first and is blocked if it fails. The browser suite stays in CI because it takes about a minute.
 - **The GitHub Pages workflow was removed.**
 - Not added: multi-agent review or AI evals. The engine is deterministic rules, and ordinary tests cover it.
+
+## Revision: meet people where they decide, Phase A (2026-10-21)
+
+Why: the owner won't open a calculator website unless it's fun. She decides how to travel at three moments: when scheduling the activity (days ahead), hours before, and at the door. The calendar is present at all three. The objective is adoption.
+- **The calendar is the touchpoint, through files and links, not permissions.** An `.ics` travel block (Apple, Outlook, most Android calendars) and a Google Calendar template link (Android, where `.ics` often won't open). Both are built on the phone. No calendar reading, which would need Google OAuth and app review for public use. No push server: the event's alarm at the leave-by time is the reminder.
+- **The block is marked busy** (`TRANSP:OPAQUE`) so the travel time can't be double-booked.
+- **"Arrive by" takes a day.** Blank means today, as before. A past day or time is said so, never moved forward.
+- **A trip's situation is when it happens.** With an arrive-by time, the context (band, weekday or weekend) comes from that time, not the moment of planning.
+- **The "how did it go" card waits for the trip.** `pendingOutcome` measures age from the arrive-by time when there is one. A trip planned for later no longer hides one that already happened.
+- **"I'm leaving now" is hidden when the leave-by time is more than 2 hours away.** A tap days early would have skewed the learned slip.
+- **The share link carries only a place name**, never home or coordinates; saved places are left out. Incoming `?to=` is plain text, stripped of `<>` and control characters, capped at 80 characters, and removed from the address bar after use.
+- **Offline is network first.** The online app is always the latest deploy; the cache is only a fallback. `/api/*` and other sites are never cached.
+- **The weekly review reminder** (`weeklyReviewIcs`, tested) gets its button in Phase B, with the `#review` page it opens. A reminder that opens nothing useful would teach people to ignore it.
+- Not done: reading the calendar, push notifications, accounts.

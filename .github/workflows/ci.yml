@@ -20,10 +20,12 @@ concurrency:
   group: checks-${{ github.ref }}
   cancel-in-progress: true
 
+# Ubuntu is pinned like Playwright: "ubuntu-latest" moved to 26.04, which
+# Playwright 1.56.1 can't install on, and no browser test ran. Move both together.
 jobs:
   unit:
     name: unit
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -35,7 +37,7 @@ jobs:
 
   browser:
     name: browser
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4

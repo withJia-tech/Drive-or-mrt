@@ -9,7 +9,7 @@ The point of the thing is parking. Three hours at a public hospital costs more
 in parking than the entire petrol bill for the round trip, and almost nobody
 checks before leaving.
 
-**Live:** https://withjia-tech.github.io/Drive-or-mrt-in-sg/
+**Live:** https://driveormrt.vercel.app
 
 Calculator 04b of the *Is It Worth It?* suite.
 
@@ -52,6 +52,15 @@ coordinates come from, not the maths. Geolocation needs a secure context, so
 it works on the live HTTPS site and on `localhost`, and degrades to plain
 typing if permission is denied or unavailable.
 
+## Where it meets you
+
+People decide how to travel when they schedule the activity, hours or days ahead, not when they open a website. So the answer goes where the decision is made (2026-10-21, Phase A):
+
+- **Plan days ahead.** "Arrive by" takes a day as well as a time. The leave-by time names the day ("Sat 24 Oct, 13:34"), and the trip is learned as a Saturday trip, not as the Wednesday you planned it.
+- **Put it in your calendar.** With an arrive-by time, the plan offers **Apple / Outlook** (an `.ics` file) and **Google** (a pre-filled Google Calendar link). Either adds a travel block from leave-by to arrival, marked busy so it can't be double-booked, with an alert at the leave-by time. The calendar does the reminding: no push server, no calendar permission, no account.
+- **Share a link, not just numbers.** "Clip for the group chat" ends with a link that opens the app with the destination typed in, so friends get their own answer from where they are. Only the place name is in the link: never home, never coordinates.
+- **Install it.** Add to Home Screen on iPhone (a one-time tip says where), or Install on Android. After one visit it opens and compares offline. Live times (`/api`) are never cached.
+
 ## Running it
 
 ES modules will not load over `file://` — Chromium blocks the import as a CORS
@@ -69,7 +78,7 @@ Three levels. The first runs everywhere with no install; the browser suite needs
 ### 1. Unit and integration tests (no install)
 
 ```bash
-node --test          # 218 tests, Node 22, no dependencies
+node --test          # 238 tests, Node 22, no dependencies
 ```
 
 | File | What it proves |
@@ -79,6 +88,7 @@ node --test          # 218 tests, Node 22, no dependencies
 | `test/calc.test.js` | Rules D1–D10, the layer where a wrong answer is a defect, not a disagreement. |
 | `test/schedule.test.js`, `punctuality.test.js`, `insights.test.js`, `car.test.js` | Arrive-by rule, learned slip, value-of-time bounds, car ownership costs. |
 | `test/proxy.test.js`, `search.test.js`, `transit.test.js` | The small server and the app's calls to it, with the network mocked. |
+| `test/calendar.test.js` | The calendar hand-off: Singapore time stamps, RFC 5545 escaping and line folding, the alarm, the Google link, the weekly reminder date. |
 | `test/data-drift.test.js` | The assumption files match their built-in copy. |
 
 ### 2. Browser tests (needs Playwright)
@@ -89,9 +99,9 @@ node e2e/run.cjs              # every case; prints PASS / FAIL / BLOCKED per cas
 node e2e/run.cjs QA-D         # only the defect regressions
 ```
 
-The harness starts its own local server, mocks the OneMap/LTA server (no case touches the network), runs each case in a fresh iPhone-sized browser with the Singapore time zone, and writes a screenshot per case plus `results.json` to `e2e/out/` (git-ignored). Cases live in `e2e/cases/`: `defects.cjs` (QA-D: one regression per confirmed defect) and `regression.cjs` (QA-E: journeys, the three outcomes, boundaries, invalid input, repeated edits, server failures, clipboard, five screen sizes, labelling, blocked storage, accessible names).
+The harness starts its own local server, mocks the OneMap/LTA server (no case touches the network), runs each case in a fresh iPhone-sized browser with the Singapore time zone, and writes a screenshot per case plus `results.json` to `e2e/out/` (git-ignored). Cases live in `e2e/cases/`: `defects.cjs` (QA-D: one regression per confirmed defect), `regression.cjs` (QA-E: journeys, the three outcomes, boundaries, invalid input, repeated edits, server failures, clipboard, five screen sizes, labelling, blocked storage, accessible names) and `phase-a.cjs` (QA-A: planning days ahead, the `.ics` file and Google link, share link in and out, install tip, manifest, offline).
 
-Not in CI yet: CI has no browser. Run it locally before merging changes to `index.html`.
+CI runs the whole suite on every pull request (the `browser` check). Service workers are blocked in every case except the offline one, so request mocks always apply.
 
 ### 3. On a real iPhone (manual, before a pilot)
 
@@ -103,6 +113,9 @@ The browser suite imitates an iPhone; it is not one. Before inviting testers, on
 4. Change the petrol price in "Your car" → the result updates without pressing Compare.
 5. **Clip for the group chat** → paste into WhatsApp → numbers match the screen.
 6. Turn on Airplane mode → type "vivo" → VivoCity still appears; nothing breaks.
+7. Share → **Add to Home Screen** → open it from the icon → it opens full screen.
+8. Set **Arrive by** to a day this weekend and a time → **Compare** → **Apple / Outlook** → open `trip.ics` → **Add** → the event is in Calendar with an alert at the leave-by time.
+9. On an Android phone: same trip → **Google** → Google Calendar opens with the block filled in → Save.
 
 There are deliberately no tests on the heuristics themselves (typical parking rates, speeds). You cannot unit-test a guess; they are labelled in the UI instead. The QA report is `docs/QA_REPORT.md`.
 

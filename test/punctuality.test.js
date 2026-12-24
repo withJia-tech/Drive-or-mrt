@@ -125,4 +125,15 @@ describe('which trip to ask about next time she opens the app', () => {
   test('no deadline: only "same again?" is asked', () => {
     assert.equal(pendingOutcome([{ id: 'a', at: iso('13:00'), chose: 'mrt', shown: {} }], NOW).askArrival, false);
   });
+  test('planned ahead: not asked until 20 min after the arrive-by time', () => {
+    const ahead = { id: 'p', at: iso('09:00'), chose: 'mrt', shown: { deadline: iso('18:50') } }; // 10 min before NOW
+    assert.equal(pendingOutcome([ahead], NOW), null);
+    const done = { ...ahead, shown: { deadline: iso('18:30') } }; // 30 min before NOW
+    assert.equal(pendingOutcome([done], NOW).id, 'p');
+  });
+  test('a trip planned for later does not hide the one that already happened', () => {
+    const past = { id: 'x', at: iso('12:00'), chose: 'drive', shown: { deadline: iso('13:00') } };
+    const future = { id: 'y', at: iso('18:00'), chose: 'mrt', shown: { deadline: new Date(NOW.getTime() + 2 * 86400000).toISOString() } };
+    assert.equal(pendingOutcome([past, future], NOW).id, 'x');
+  });
 });

@@ -422,7 +422,7 @@ const money = (n) => `$${n.toFixed(2)}`;
  * Stamped with the assumptions version so a result shared today can still be
  * read honestly after the petrol default moves.
  */
-export function shareString({ input, result, destinationLabel, verdict, assumptionsVersion }) {
+export function shareString({ input, result, destinationLabel, verdict, assumptionsVersion, link = null }) {
   const trip = destinationLabel
     ? `${destinationLabel} (${input.parkHours}h parking)`
     : `${input.distance}km trip (${input.parkHours}h parking)`;
@@ -446,6 +446,8 @@ export function shareString({ input, result, destinationLabel, verdict, assumpti
     verdict,
     '',
     `via Is It Worth It? — estimates only, assumptions ${assumptionsVersion}`,
+    // Phase A: a link that opens the app with this destination typed in.
+    link ? `Try your own trip: ${link}` : null,
   ];
-  return lines.join('\n');
+  return lines.filter((l) => l !== null).join('\n');
 }

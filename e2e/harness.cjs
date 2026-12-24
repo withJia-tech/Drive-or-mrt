@@ -22,7 +22,7 @@ function loadPlaywright() {
 
 const ROOT = path.resolve(__dirname, '..');
 const OUT = path.join(__dirname, 'out');
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
 
 function serve() {
   const server = http.createServer((req, res) => {
@@ -102,7 +102,9 @@ async function runCases(cases, filter) {
     if (c.blocked) { results.push({ id: c.id, title: c.title, priority: c.priority, status: 'BLOCKED', note: c.blocked }); continue; }
     const ctx = await browser.newContext({
       ...(devices[c.device || 'iPhone 13']), ...(c.viewport ? { viewport: c.viewport } : {}),
-      timezoneId: 'Asia/Singapore', ...(c.context || {}),
+      // Service workers stay off by default so request mocks always apply;
+      // the offline case turns them on with context: { serviceWorkers: 'allow' }.
+      timezoneId: 'Asia/Singapore', serviceWorkers: 'block', ...(c.context || {}),
     });
     if (c.init) await ctx.addInitScript(c.init);
     const page = await ctx.newPage();

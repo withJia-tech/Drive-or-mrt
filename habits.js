@@ -124,17 +124,23 @@ export function slipMinutes(log, context, { min = 3, window = 7 } = {}) {
 
 /**
  * The one trip to ask about when she next opens the app: her latest chosen
- * trip, 20 min to 36 h old, not asked before. Arrival is only asked when the
+ * trip, 20 min to 36 h after it happened, not asked before. A trip with an
+ * arrive-by time "happened" at that time, so a trip planned days ahead is
+ * not asked about before it takes place. Arrival is only asked when the
  * trip had an arrive-by time. Older unasked trips are never chased.
  */
 export function pendingOutcome(log, now = new Date(), { minAgeMin = 20, maxAgeHours = 36 } = {}) {
+  const when = (e) => {
+    const d = Date.parse(e.shown?.deadline);
+    return Number.isFinite(d) ? d : Date.parse(e.at);
+  };
   const chosen = (Array.isArray(log) ? log : [])
     .filter((e) => e && MODES.includes(e.chose) && Number.isFinite(Date.parse(e.at)))
-    .sort((a, b) => String(a.at).localeCompare(String(b.at)));
+    .filter((e) => now.getTime() - when(e) >= minAgeMin * 60000)
+    .sort((a, b) => when(a) - when(b));
   const last = chosen[chosen.length - 1];
   if (!last || last.outcomeAsked) return null;
-  const ageMin = (now.getTime() - Date.parse(last.at)) / 60000;
-  if (ageMin < minAgeMin || ageMin > maxAgeHours * 60) return null;
+  if (now.getTime() - when(last) > maxAgeHours * 3600000) return null;
   return { id: last.id, chose: last.chose, at: last.at, askArrival: !!last.shown?.deadline };
 }
 
