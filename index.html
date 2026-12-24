@@ -1695,7 +1695,7 @@ function updateGeoDistance() {
     `~${km} km to ${place.label} by road (straight-line ×${landmarks.windingFactor}, estimate). Edit the field if you know better.`,
     'ok',
   );
-  sync(); // programmatic value changes do not fire 'input', so sync by hand
+  afterEdit(); // programmatic value changes do not fire 'input'; a result on screen must follow too (D12)
   return true;
 }
 
@@ -1867,7 +1867,7 @@ function startTrip(r, key) {
     context: contextOf(now, { direction, purpose: state.context }, habits.bands),
     recommended: r.winner,
   };
-  document.querySelectorAll('#tookRow .took-btn').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+  document.querySelectorAll('#tookRow .took-btn[data-mode]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
   $('tookStatus').textContent = '';
   $('leavingStatus').textContent = '';
   currentTrip.reasons = [];
@@ -2153,7 +2153,8 @@ function paintPattern(r) {
   $('patternText').textContent = show ? describePattern(p, currentTrip.context, habits.bands) : '';
 }
 
-document.querySelectorAll('#tookRow .took-btn').forEach((btn) => {
+/* [data-mode]: the reason chips sit in this row and share the button style (D13). */
+document.querySelectorAll('#tookRow .took-btn[data-mode]').forEach((btn) => {
   btn.addEventListener('click', () => {
     if (!currentTrip) return;
     const id = tripLog.record({
@@ -2165,7 +2166,7 @@ document.querySelectorAll('#tookRow .took-btn').forEach((btn) => {
       return;
     }
     currentTrip.id = id;
-    document.querySelectorAll('#tookRow .took-btn').forEach((b) =>
+    document.querySelectorAll('#tookRow .took-btn[data-mode]').forEach((b) =>
       b.setAttribute('aria-pressed', String(b === btn)));
     $('tookStatus').textContent = 'Saved on this phone. Tap another to change it.';
     // Going against the verdict? One optional tap says why. Same as the verdict: no question.
