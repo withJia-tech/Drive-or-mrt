@@ -2,10 +2,10 @@
 
 Canonical state file for this repo (per `AGENTS.md` rule 8). Decisions stay in `docs/DECISIONS.md`.
 
-Updated: 2026-10-19
+Updated: 2026-10-21
 Repository: `withJia-tech/Drive-or-mrt` (the kickoff note's `Drive-or-mrt-in-sg` 404 is resolved; this is the repo)
 Branch / base SHA: `claude/new-session-p75bbc` on `01d5462`
-Live: https://withjia-tech.github.io/Drive-or-mrt-in-sg/
+Live: https://driveormrt.vercel.app
 
 ## Current user-value goal
 
@@ -44,6 +44,17 @@ The OS package's example (`DRIVE_OR_MRT_KICKOFF.md`) was written before the repo
 | Falls back to `defaults.js` and says so when JSON fetch fails | Inferred from code + drift test | Playwright: block `data/*.json` routes, assert colophon notice |
 | Flat $5 "too close to call" threshold is right for big trips | Assumed (H7) | Owner call; alternative is `max(5, 0.15 × drive)` |
 | Parking rates are realistic | Heuristic (H1) | Phase 2: HDB/URA published rates |
+
+## Adoption roadmap (2026-10-21)
+
+Goal: people outside the family use it every week without being reminded. Plan: meet people where they decide (the calendar), let up to 3 goals decide, then open it to everyone.
+
+| Phase | What | Status |
+|---|---|---|
+| A | Plan days ahead, Add to calendar (.ics + Google), share link, installable, offline | Built (own pull request, after PR #6); owner iPhone/Android checks open (README steps 7–9) |
+| B | Goals decide (monthly cap, work time, rest and comfort), weekly review with batch confirm, weekly calendar reminder | Next |
+| C | Public safety (rate limits, headers, privacy page), Deploy your own | After B. Owner decisions: repo public, licence, analytics |
+| D | Native iPhone prototype with widget (free Apple ID, own phone) | Only after A–C show weekly use |
 
 ## Guardrails (2026-10-21)
 

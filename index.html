@@ -14,6 +14,14 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;700&family=Geist:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./shared/tokens.css">
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#FFF3E4">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Drive or MRT">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -608,6 +616,17 @@ body.typing-place .cta-bar { display: none; }
 .plan-main { font: 700 18px/1.35 var(--font-body); color: var(--ink); }
 .plan-why { margin-top: 6px; font: 500 13px/1.5 var(--font-body); color: var(--ink-soft); }
 .leaving-btn { margin-top: 12px; width: 100%; }
+.leaving-btn[hidden] { display: none; }
+.arrive-row { display: flex; gap: 8px; }
+.arrive-row .arrive-date { flex: 1.3 1 0; min-width: 0; }
+.arrive-row .arrive-input { flex: 1 1 0; min-width: 0; }
+/* Calendar hand-off: the plan goes where she decides (Phase A) */
+.cal-row { margin-top: 14px; padding-top: 12px; border-top: 2px dashed var(--border-soft); }
+.cal-row .took-btn { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; text-align: center; }
+.a2hs { margin: 0 0 18px; padding: 12px 14px; background: var(--tangerine-pale); border: 2px solid var(--ink); border-radius: 14px; font: 600 14px/1.45 var(--font-body); color: var(--ink); display: flex; gap: 10px; align-items: flex-start; }
+.a2hs[hidden] { display: none; }
+.a2hs p { flex: 1; margin: 0; }
+.a2hs button { background: none; border: none; font: 700 14px var(--font-body); color: var(--ink); text-decoration: underline; cursor: pointer; min-height: 44px; min-width: 44px; }
 .outcome {
   margin: 0 0 18px; padding: 16px 18px;
   background: var(--card); border: 2.5px solid var(--ink); border-radius: var(--radius-panel);
@@ -761,6 +780,12 @@ input[aria-invalid="true"] { border-color: var(--coral-deep) !important; box-sha
     <p class="deck">One trip. Three ways. See what each really costs.</p>
   </header>
 
+  <div class="a2hs" id="a2hsTip" role="note" hidden>
+    <p id="a2hsText"></p>
+    <button type="button" id="a2hsInstall" hidden>Install</button>
+    <button type="button" id="a2hsClose" aria-label="Dismiss tip">✕</button>
+  </div>
+
   <div class="outcome" id="outcomeCard" hidden>
     <p class="outcome-title" id="outcomeTitle"></p>
     <div class="outcome-row" id="outcomeArrivalRow">
@@ -827,7 +852,10 @@ input[aria-invalid="true"] { border-color: var(--coral-deep) !important; box-sha
         </div>
         <div class="field">
           <label class="field-label" for="arriveBy">Arrive by <span class="optional-tag">optional</span></label>
-          <input type="time" id="arriveBy" class="place-input arrive-input">
+          <div class="arrive-row">
+            <input type="date" id="arriveDate" class="place-input arrive-input arrive-date" aria-label="Arrive by: day (blank means today)">
+            <input type="time" id="arriveBy" class="place-input arrive-input" aria-label="Arrive by: time">
+          </div>
           <p class="field-helper" id="arriveHelp">Set it and we'll tell you when to leave.</p>
         </div>
         <div class="field parking-clarifier" id="parkingClarifier" hidden>
@@ -1076,6 +1104,14 @@ input[aria-invalid="true"] { border-color: var(--coral-deep) !important; box-sha
       <p class="plan-why" id="planWhy"></p>
       <button type="button" class="took-btn leaving-btn" id="leavingBtn">🚶 I'm leaving now</button>
       <p class="took-status" id="leavingStatus" role="status" aria-live="polite"></p>
+      <div class="cal-row" id="calRow">
+        <div class="took-label" id="calLabel">Put it in your calendar</div>
+        <div class="took-buttons" role="group" aria-labelledby="calLabel">
+          <button type="button" class="took-btn" id="icsBtn">📅 Apple / Outlook</button>
+          <a class="took-btn" id="gcalLink" href="#" target="_blank" rel="noopener">📆 Google</a>
+        </div>
+        <p class="took-status" id="calStatus" role="status" aria-live="polite">Blocks the travel time, with an alert when it's time to leave.</p>
+      </div>
     </div>
     <div class="lens" id="lensRow" hidden>
       <div class="took-buttons" role="group" aria-label="How to count driving">
@@ -1184,6 +1220,7 @@ import { verdictCopy } from './verdict.js';
 import { localMatches, mergeResults } from './places.js';
 import { contextOf, directionOf, patternFor, describePattern, slipMinutes, pendingOutcome, valueOfTimeBounds, describeValueOfTime, outcomeSummary, situationLabel } from './habits.js';
 import { makeTripLog, makeSavedPlaces, makeCarSettings, makeOwnership } from './tripLog.js';
+import { travelEvent, icsEvent, googleTemplateUrl } from './calendar.js';
 
 const $ = (id) => document.getElementById(id);
 const money = (n) => `$${n.toFixed(2)}`;
@@ -1614,7 +1651,7 @@ function afterEdit() {
     if (ok) calculate({ quiet: true });
   }, 150);
 }
-['distance', 'parkHours', 'parkRate', 'mrtFare', 'grabFare', 'petrol', 'fuel', 'erp', 'walkTime', 'hourlyRate', 'arriveBy']
+['distance', 'parkHours', 'parkRate', 'mrtFare', 'grabFare', 'petrol', 'fuel', 'erp', 'walkTime', 'hourlyRate', 'arriveBy', 'arriveDate']
   .forEach((id) => ['input', 'change'].forEach((ev) => $(id).addEventListener(ev, afterEdit)));
 $('destType').addEventListener('change', afterEdit);
 
@@ -1833,15 +1870,23 @@ function startTrip(r) {
 const MODE_NAME = { mrt: 'MRT', drive: 'Drive', grab: 'Grab' };
 const PLAN_TITLES = { drive: ['Drive', 'gets you there.'], mrt: ['MRT', 'makes it.'], grab: ['Grab', 'it is.'] };
 const hhmm = (d) => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
+/* "18:20" today; "Fri 23 Oct, 18:20" on another day. */
+const when = (d, now) => (d.toDateString() === now.toDateString()
+  ? hhmm(d)
+  : `${d.toLocaleDateString('en-GB', { weekday: 'short' })} ${d.getDate()} ${d.toLocaleDateString('en-GB', { month: 'short' })}, ${hhmm(d)}`);
+let lastPlan = null;
 
 function arriveByDate(now) {
   const v = $('arriveBy').value;
   if (!v) return null;
   const [h, m] = v.split(':').map(Number);
   if (!Number.isFinite(h) || !Number.isFinite(m)) return null;
-  const d = new Date(now);
+  // A day is optional: blank means today. A time that has passed is said so, never read as tomorrow.
+  const day = $('arriveDate').value;
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(day) ? new Date(`${day}T00:00:00`) : new Date(now);
+  if (Number.isNaN(d.getTime())) return null;
   d.setHours(h, m, 0, 0);
-  return d; // today only: a time that has passed is said so, never read as tomorrow
+  return d;
 }
 
 function paintPlan(r, input) {
@@ -1860,9 +1905,13 @@ function paintPlan(r, input) {
 
   const deadline = arriveByDate(now);
   $('planBox').hidden = true;
+  lastPlan = null;
   if (!deadline) { $('arriveHelp').textContent = "Set it and we'll tell you when to leave."; return; }
   if (deadline <= now) { $('arriveHelp').textContent = 'That time has passed. Pick a later time, or clear it.'; return; }
   $('arriveHelp').textContent = '';
+  // The trip's situation is when it happens, not when it was planned:
+  // a Saturday trip planned on a Wednesday is a weekend trip.
+  currentTrip.context = contextOf(deadline, { direction: currentTrip.context.direction, purpose: currentTrip.context.purpose }, fares.habits.bands);
 
   const slip = slipMinutes(tripLog.all(), currentTrip.context);
   const buffer = 10 + (slip ? slip.minutes : 0);
@@ -1872,15 +1921,15 @@ function paintPlan(r, input) {
     durations: d.durations, worstDurations: d.worst,
   });
   const mode = plan.recommended;
-  const leave = hhmm(plan.leaveBy);
+  const leave = when(plan.leaveBy, now);
   const main = {
     train_on_time: `Take the MRT · leave by ${leave}`,
     train_too_late: `The train won't make it. ${MODE_NAME[mode]} · leave by ${leave}`,
     grab_gamble: 'Only a Grab might make it, if one comes quickly. Leave now.',
     gamble: `Only ${MODE_NAME[mode]} might make it. Leave now.`,
-    none_on_time: `Nothing gets you there by ${hhmm(deadline)}. ${MODE_NAME[mode]} is fastest. Leave now.`,
+    none_on_time: `Nothing gets you there by ${when(deadline, now)}. ${MODE_NAME[mode]} is fastest. Leave now.`,
   }[plan.reason] || `${MODE_NAME[mode]} · leave by ${leave}`;
-  const why = [`Arrive by ${hhmm(deadline)}, with a buffer of ${buffer} min`];
+  const why = [`Arrive by ${when(deadline, now)}, with a buffer of ${buffer} min`];
   if (slip && slip.minutes > 0) why.push(`including ${slip.minutes} min because you usually leave about that late (last ${slip.of} trips)`);
   if (slip && slip.median < 0) why.push(`you usually leave ${-slip.median} min early, so no extra time added`);
   if (plan.gambles.includes('grab') && mode !== 'grab') why.push('Grab only makes it if the car comes quickly');
@@ -1896,7 +1945,46 @@ function paintPlan(r, input) {
   const [accent, tail] = PLAN_TITLES[mode];
   $('resultTitle').innerHTML = `<span class="accent">${accent}</span><br>${tail}`;
   $('planBox').hidden = false;
+  // "I'm leaving now" only makes sense close to the leave-by time; tapping it
+  // for a trip days away would also skew her learned slip.
+  $('leavingBtn').hidden = plan.leaveBy.getTime() - now.getTime() > 2 * 3600000;
+
+  // Calendar hand-off: a travel block from leave-by to arrival, alarm at leave-by.
+  const place = selectedPlace();
+  lastPlan = travelEvent({
+    mode, destLabel: place ? place.label : null, leaveBy: plan.leaveBy, arriveBy: deadline,
+    costs: { mrt: r.mrt, drive: r.driveCash, grab: r.grab }, url: shareLink(place),
+  });
+  $('gcalLink').href = googleTemplateUrl(lastPlan);
+  $('calStatus').textContent = "Blocks the travel time, with an alert when it's time to leave.";
 }
+
+/* ----------------------------------------------- share link (Phase A)
+   Opens the app with the destination typed in, so a friend gets their own
+   answer from their own start point. Only a place name goes in the link:
+   never home, never coordinates. Saved places (Home, Work) are left out. */
+function shareLink(place) {
+  const base = `${location.origin}${location.pathname}`;
+  if (!place || String(place.id || '').startsWith('saved:')) return base;
+  return `${base}?to=${encodeURIComponent(String(place.label).slice(0, 80))}`;
+}
+
+$('icsBtn').addEventListener('click', () => {
+  if (!lastPlan) return;
+  try {
+    const blob = new Blob([icsEvent(lastPlan)], { type: 'text/calendar;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'trip.ics';
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    $('calStatus').textContent = 'Saved trip.ics. Open it to add the trip to your calendar.';
+  } catch {
+    $('calStatus').textContent = "This browser can't save the file. Try the Google button.";
+  }
+});
 
 $('leavingBtn').addEventListener('click', () => {
   if (!currentTrip) return;
@@ -2132,6 +2220,7 @@ $('copyBtn').addEventListener('click', async () => {
     destinationLabel: lastMeta.hasDest ? lastMeta.destLabel : null,
     verdict: verdictCopy(lastResult, lastMeta).share,
     assumptionsVersion: fares.assumptionsVersion,
+    link: shareLink(selectedPlace()),
   });
   try {
     if (!navigator.clipboard) throw new Error('no clipboard');
@@ -2150,6 +2239,55 @@ $('copyBtn').addEventListener('click', async () => {
 
 if (source === 'fallback') {
   $('verStamp').textContent = `v${fares.assumptionsVersion} · built-in`;
+}
+
+/* A shared link (?to=Jewel Changi) types the destination in and shows the
+   matches; the friend picks theirs. The address bar is then cleaned so a
+   reload doesn't repeat it. Plain text only, capped. */
+{
+  const to = new URLSearchParams(location.search).get('to');
+  if (to) {
+    const q = to.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 80);
+    if (q) {
+      $('destSearch').value = q;
+      $('destSearch').dispatchEvent(new Event('input'));
+    }
+    history.replaceState(null, '', location.pathname + location.hash);
+  }
+}
+
+/* ---------------------------------------- install it (Phase A)
+   One tip, once, after the first answer: iPhone has no install prompt, so
+   say where the button is; Android/Chrome offers its own, shown as a button. */
+const A2HS_KEY = 'dom.a2hs.v1';
+const isStandalone = () => window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
+let installEvent = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; });
+function maybeShowInstallTip() {
+  if (isStandalone()) return;
+  try { if (phoneStorage && phoneStorage.getItem(A2HS_KEY)) return; } catch { return; }
+  const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  if (!iOS && !installEvent) return;
+  $('a2hsText').textContent = iOS
+    ? 'Keep it one tap away: tap Share, then "Add to Home Screen".'
+    : 'Keep it one tap away: install it on your home screen.';
+  $('a2hsInstall').hidden = iOS;
+  $('a2hsTip').hidden = false;
+}
+function closeInstallTip() {
+  $('a2hsTip').hidden = true;
+  try { phoneStorage && phoneStorage.setItem(A2HS_KEY, '1'); } catch { /* storage blocked: it just shows again */ }
+}
+$('a2hsClose').addEventListener('click', closeInstallTip);
+$('a2hsInstall').addEventListener('click', async () => {
+  if (installEvent) { installEvent.prompt(); await installEvent.userChoice.catch(() => {}); installEvent = null; }
+  closeInstallTip();
+});
+$('calcBtn').addEventListener('click', () => setTimeout(maybeShowInstallTip, 1200));
+
+/* Offline: the app shell is cached by sw.js. Live data (/api) never is. */
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) {
+  navigator.serviceWorker.register('./sw.js').catch(() => { /* works without it, just not offline */ });
 }
 sync();
 </script>

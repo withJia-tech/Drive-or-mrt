@@ -284,6 +284,16 @@ describe('D10 — share string', () => {
     assert.match(build(), /estimates only/i);
   });
 
+  test('Phase A: ends with a link to try your own trip, only when given one', () => {
+    const input = { ...TRIP };
+    const result = computeAll(input, FARE_DEFAULTS);
+    const base = { input, result, destinationLabel: 'mall', verdict: 'x', assumptionsVersion: '2026.08' };
+    const withLink = shareString({ ...base, link: 'https://driveormrt.vercel.app/?to=Jewel%20Changi' });
+    assert.equal(withLink.split('\n').at(-1), 'Try your own trip: https://driveormrt.vercel.app/?to=Jewel%20Changi');
+    assert.doesNotMatch(shareString(base), /Try your own trip|null/);
+    assert.equal(shareString(base).split('\n').at(-1).startsWith('via '), true);
+  });
+
   test('contains no tabs or padded columns', () => {
     // WhatsApp and Telegram both collapse runs of whitespace and render in a
     // variable-width font, so any alignment faked here arrives broken.
